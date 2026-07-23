@@ -1,0 +1,150 @@
+// Prisma schema for Student Management System
+// Stack: PostgreSQL (Neon) + Prisma + Express + Node.js
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum ExamType {
+  QUIZ
+  MIDTERM
+  FINAL
+  ASSIGNMENT
+}
+
+enum FeeStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+// ---------- MODELS ----------
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  student Student?
+  teacher Teacher?
+
+  @@map("users")
+}
+
+model Student {
+  id         String   @id @default(uuid())
+  userId     String   @unique @map("user_id")
+  rollNo     String   @unique @map("roll_no")
+  department String
+  semester   Int
+  createdAt  DateTime @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  fees        Fee[]
+
+  @@map("students")
+}
+
+model Teacher {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  department  String
+  designation String?
+  createdAt   DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courses Course[]
+
+  @@map("teachers")
+}
+
+model Course {
+  id         String  @id @default(uuid())
+  name       String
+  code       String  @unique
+  department String
+  semester   Int
+  teacherId  String? @map("teacher_id")
+
+  teacher     Teacher?     @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  enrollments Enrollment[]
+
+  @@map("courses")
+}
+
+model Enrollment {
+  id        String @id @default(uuid())
+  studentId String @map("student_id")
+  courseId  String @map("course_id")
+  semester  Int
+
+  student    Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course     Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  attendance Attendance[]
+  grades     Grade[]
+
+  @@unique([studentId, courseId, semester]) // prevents duplicate enrollment
+  @@map("enrollments")
+}
+
+model Attendance {
+  id           String           @id @default(uuid())
+  enrollmentId String           @map("enrollment_id")
+  date         DateTime         @db.Date
+  status       AttendanceStatus
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, date]) // one attendance record per day per enrollment
+  @@map("attendance")
+}
+
+model Grade {
+  id           String   @id @default(uuid())
+  enrollmentId String   @map("enrollment_id")
+  examType     ExamType
+  marks        Float
+  maxMarks     Float    @map("max_marks")
+  createdAt    DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@map("grades")
+}
+
+model Fee {
+  id        String    @id @default(uuid())
+  studentId String    @map("student_id")
+  amount    Float
+  dueDate   DateTime  @map("due_date") @db.Date
+  status    FeeStatus @default(PENDING)
+  paidOn    DateTime? @map("paid_on")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("fees")
+}
