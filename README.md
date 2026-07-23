@@ -142,6 +142,64 @@ The frontend will call backend APIs under `/api`, so both servers should be runn
 
 ---
 
+## Deploying on Render
+
+Render supports deploying your backend and frontend as two separate services from the same repository.
+
+### Backend service
+
+1. Create a new Web Service on Render.
+2. Set the root directory to `backend`.
+3. Choose `Node` and set the build command to:
+
+```bash
+npm install
+```
+
+4. Set the start command to:
+
+```bash
+npm start
+```
+
+5. Add these environment variables in Render:
+
+- `DATABASE_URL`
+- `JWT_SECRET`
+- `JWT_EXPIRES_IN=7d`
+- `CLIENT_URL=https://<your-frontend-url>`
+- `GROQ_API_KEY`
+
+Render will automatically provide `PORT`.
+
+### Frontend static site
+
+1. Create a new Static Site on Render.
+2. Set the root directory to `frontend`.
+3. Set the build command to:
+
+```bash
+npm install && npm run build
+```
+
+4. Set the publish directory to:
+
+```text
+dist
+```
+
+5. Add this environment variable:
+
+- `VITE_API_URL=https://<your-backend-url>`
+
+### Notes
+
+- Since the frontend is built separately, it uses `VITE_API_URL` to call the backend.
+- Set `CLIENT_URL` in the backend to the frontend URL served by Render.
+- If you want a single domain, you would need to serve the frontend build from the backend app instead.
+
+---
+
 ## API Overview
 
 The backend exposes the following main API groups:

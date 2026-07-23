@@ -4,7 +4,7 @@ import axios from 'axios';
 // on every request — without this, the backend will see no cookie and
 // authMiddleware will reject every protected call with 401.
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
 });
 
