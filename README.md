@@ -4,6 +4,8 @@ A full-stack Student Management System built with a React + Vite frontend and an
 
 The project supports role-based access for Admin, Teacher, and Student users, and includes features for student, teacher, course, attendance, grade, fee, enrollment, and chatbot support.
 
+**Live Demo:** [student-management-system-zeta.vercel.app](https://student-management-system-zeta.vercel.app/)
+
 ---
 
 ## Project Structure
@@ -30,6 +32,12 @@ The project supports role-based access for Admin, Teacher, and Student users, an
 - Backend: Node.js, Express, Prisma, PostgreSQL, JWT, bcrypt
 - Database: PostgreSQL via Prisma
 - Extras: GROQ-based generative AI chatbot integration via role-aware tool calls
+
+---
+
+## Resume-Ready Summary
+
+Built and deployed a full-stack Student Management System with role-based access for administrators, teachers, and students. Developed a React/Vite dashboard backed by an Express, Prisma, and PostgreSQL API, with JWT cookie authentication, academic record management, and an AI-assisted chatbot.
 
 ---
 
@@ -142,9 +150,13 @@ The frontend will call backend APIs under `/api`, so both servers should be runn
 
 ---
 
-## Deploying on Render
+## Deployment
 
-Render supports deploying your backend and frontend as two separate services from the same repository.
+The application is deployed as two services:
+
+- **Frontend:** Vercel (React + Vite)
+- **Backend:** Render Web Service (Express + Prisma)
+- **Database:** PostgreSQL / Neon
 
 ### Backend service
 
@@ -153,7 +165,7 @@ Render supports deploying your backend and frontend as two separate services fro
 3. Choose `Node` and set the build command to:
 
 ```bash
-npm install
+npm ci && npx prisma generate && npx prisma migrate deploy
 ```
 
 4. Set the start command to:
@@ -165,6 +177,7 @@ npm start
 5. Add these environment variables in Render:
 
 - `DATABASE_URL`
+- `NODE_ENV=production`
 - `JWT_SECRET`
 - `JWT_EXPIRES_IN=7d`
 - `CLIENT_URL=https://<your-frontend-url>`
@@ -172,17 +185,17 @@ npm start
 
 Render will automatically provide `PORT`.
 
-### Frontend static site
+### Frontend service
 
-1. Create a new Static Site on Render.
+1. Import the repository into Vercel.
 2. Set the root directory to `frontend`.
-3. Set the build command to:
+3. Vercel will detect Vite. Use the build command:
 
 ```bash
-npm install && npm run build
+npm run build
 ```
 
-4. Set the publish directory to:
+4. Set the output directory to:
 
 ```text
 dist
@@ -190,13 +203,13 @@ dist
 
 5. Add this environment variable:
 
-- `VITE_API_URL=https://<your-backend-url>`
+- `VITE_API_URL=https://<your-backend-url>/api`
 
 ### Notes
 
-- Since the frontend is built separately, it uses `VITE_API_URL` to call the backend.
-- Set `CLIENT_URL` in the backend to the frontend URL served by Render.
-- If you want a single domain, you would need to serve the frontend build from the backend app instead.
+- `VITE_API_URL` is embedded during the Vercel build, so redeploy the frontend after changing it.
+- Set `CLIENT_URL` in Render to the exact Vercel production URL, including `https://` and without a trailing slash.
+- The app uses secure HTTP-only cookies. When the frontend and backend use different site domains, users must allow third-party cookies. A custom domain or a Vercel API rewrite can avoid this browser restriction.
 
 ---
 
