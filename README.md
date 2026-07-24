@@ -1,277 +1,164 @@
 # Student Management System
 
-A full-stack Student Management System built with a React + Vite frontend and an Express + Prisma backend.
+A production-deployed, full-stack academic management platform with role-based access control, real-time data management, and an AI-powered assistant that queries live database records.
 
-The project supports role-based access for Admin, Teacher, and Student users, and includes features for student, teacher, course, attendance, grade, fee, enrollment, and chatbot support.
-
-**Live Demo:** [student-management-system-zeta.vercel.app](https://student-management-system-zeta.vercel.app/)
+**Live Demo →** [student-management-system-zeta.vercel.app](https://student-management-system-zeta.vercel.app)
 
 ---
 
-## Project Structure
+## What it does
 
-- `backend/` - Express + Prisma backend
-  - `src/server.js` - main server entry point
-  - `src/routes/` - API route definitions
-  - `src/controllers/` - request handlers for auth, students, teachers, courses, enrollments, attendance, grades, fees, chatbot
-  - `src/middleware/` - authentication and error handling
-  - `src/utils/` - token handling and ownership helpers
-  - `prisma/` - Prisma schema, migrations, and database config
-- `frontend/` - React + Vite frontend
-  - `src/App.jsx` - application routes and protected route handling
-  - `src/features/` - feature pages for auth, dashboard, students, teachers, courses, attendance, grades, fees, enrollments
-  - `src/lib/api.js` - shared Axios API client with `withCredentials`
-  - `src/layouts/` - application layout
-  - `src/routes/` - route guards and unauthorized page
+Three roles — Admin, Teacher, and Student — each with a scoped dashboard and a distinct set of capabilities:
+
+| Role | Capabilities |
+|---|---|
+| **Admin** | Manage students, teachers, courses, enrollments, and fees. View overdue fee reports. |
+| **Teacher** | View assigned courses. Mark attendance and enter grades per enrolled student. |
+| **Student** | View enrolled courses, attendance percentage, grades, and fee status. |
+
+An AI chatbot (powered by Groq's Llama 3.3 70B) is available to all roles — it uses function calling to query real database records rather than generating generic responses. A student asking *"What's my attendance?"* gets their actual attendance data, not a hallucinated answer.
 
 ---
 
-## Tech Stack
+## Engineering highlights
 
-- Frontend: React, Vite, Redux Toolkit, React Router, React Hook Form, Tailwind CSS
-- Backend: Node.js, Express, Prisma, PostgreSQL, JWT, bcrypt
-- Database: PostgreSQL via Prisma
-- Extras: GROQ-based generative AI chatbot integration via role-aware tool calls
+**Server-side RBAC with role-scoped queries**
+Authorization isn't just middleware — Prisma queries themselves are scoped by role. `GET /api/courses` returns all courses for admins, only assigned courses for teachers, and only enrolled courses for students. A teacher can't access another teacher's course data even by guessing a course UUID.
+
+**Enrollment as the central join table**
+Attendance and grades hang off `enrollmentId` rather than duplicating `studentId + courseId` on every record. Cascade deletes on enrollment automatically clean up all related attendance and grade records — no orphaned data.
+
+**JWT in httpOnly cookies, not localStorage**
+localStorage is accessible to JavaScript and vulnerable to XSS. The JWT lives in an httpOnly cookie invisible to client-side code, with `secure: true` and `sameSite: none` in production for the cross-origin Render/Vercel deployment.
+
+**Prisma singleton for connection pooling**
+Neon uses a connection pooler. Without the singleton pattern, nodemon's hot-reload creates a new PrismaClient on every file change, exhausting the pool. One shared instance persists across the process lifecycle.
+
+**Composite unique constraints at the DB level**
+`@@unique([studentId, courseId, semester])` prevents duplicate enrollment. `@@unique([enrollmentId, date])` prevents duplicate attendance per day. Business rules enforced at the database layer, not just the application layer.
+
+**Agentic chatbot with real tool execution**
+The chatbot controller defines role-specific tool sets (e.g. `getMyGrades`, `getCourseAttendance`). When the LLM decides a tool is needed, the backend executes the actual Prisma query, sends the result back, and the model formulates a grounded response. No hallucination — the data comes from the database.
 
 ---
 
-## Resume-Ready Summary
+## Tech stack
 
-Built and deployed a full-stack Student Management System with role-based access for administrators, teachers, and students. Developed a React/Vite dashboard backed by an Express, Prisma, and PostgreSQL API, with JWT cookie authentication, academic record management, and an AI-assisted chatbot.
+**Frontend:** React 18, Vite, Redux Toolkit, React Router v6, Tailwind CSS v4, Axios
 
----
+**Backend:** Node.js, Express, Prisma ORM, PostgreSQL (Neon), JWT, bcryptjs, Zod
 
-## Prerequisites
+**AI:** Groq API (Llama 3.3 70B Versatile) with OpenAI-compatible function calling
 
-- Node.js 18+ installed
-- PostgreSQL accessible via a connection string
-- Yarn or npm installed
+**Deployment:** Vercel (frontend) + Render (backend) + Neon (database)
 
 ---
 
-## Backend Setup
+## Database schema
 
-1. Open a terminal in `backend/`
+```
+User (id, name, email, passwordHash, role)
+  ├── Student (rollNo, department, semester)
+  │     ├── Enrollment ──── Course (code, semester, teacherId)
+  │     │     ├── Attendance (date, status: PRESENT|ABSENT|LATE)
+  │     │     └── Grade (examType, marks, maxMarks)
+  │     └── Fee (amount, dueDate, status: PENDING|PAID|OVERDUE)
+  └── Teacher (department, designation)
+              └── Course[]
+```
 
+---
+
+## Running locally
+
+**Prerequisites:** Node.js 18+, a Neon (or any PostgreSQL) database
+
+```bash
+# Clone the repo
+git clone https://github.com/alfiyafatima/student-management-system
+cd student-management-system
+```
+
+**Backend:**
 ```bash
 cd backend
+cp .env.example .env   # fill in DATABASE_URL, DIRECT_URL, JWT_SECRET, GROQ_API_KEY
 npm install
+npx prisma migrate dev --name init
+npm run dev            # runs on http://localhost:5000
 ```
 
-2. Copy the example environment file and update values:
-
-```bash
-cp .env.example .env
-```
-
-3. Update `.env` with your PostgreSQL connection settings and a secure JWT secret.
-
-4. Generate Prisma client and run migrations:
-
-```bash
-npm run prisma:generate
-npm run prisma:migrate
-```
-
-5. Optionally run Prisma Studio:
-
-```bash
-npm run prisma:studio
-```
-
-6. Start the backend server:
-
-```bash
-npm run dev
-```
-
-The backend listens on `http://localhost:5000` by default.
-
-### Backend Environment Variables
-
-The backend loads configuration from `.env`:
-
-- `DATABASE_URL` - PostgreSQL connection string for runtime
-- `DIRECT_URL` - optional unpooled connection used by migrations
-- `PORT` - server port (default: `5000`)
-- `NODE_ENV` - environment mode (`development` / `production`)
-- `JWT_SECRET` - secret used to sign auth tokens
-- `JWT_EXPIRES_IN` - JWT expiration time (default: `7d`)
-- `CLIENT_URL` - frontend origin for CORS
-- `GROQ_API_KEY` - API key for the GROQ chat completions endpoint
-
----
-
-## Frontend Setup
-
-1. Open a terminal in `frontend/`
-
+**Frontend:**
 ```bash
 cd frontend
 npm install
+npm run dev            # runs on http://localhost:5173
 ```
 
-2. Start the frontend dev server:
+**Environment variables (backend `.env`):**
 
-```bash
-npm run dev
 ```
-
-The frontend runs at `http://localhost:5173` by default.
-
-### Frontend Notes
-
-- `src/lib/api.js` configures Axios with `baseURL: '/api'` and `withCredentials: true`.
-- The app depends on the backend cookie-based auth flow, so the backend must be running and CORS must allow `http://localhost:5173`.
+DATABASE_URL=          # Neon pooled connection string
+DIRECT_URL=            # Neon unpooled connection string (for migrations)
+JWT_SECRET=            # any long random string
+JWT_EXPIRES_IN=7d
+CLIENT_URL=http://localhost:5173
+GROQ_API_KEY=          # from console.groq.com (free)
+NODE_ENV=development
+PORT=5000
+```
 
 ---
 
-## Running the Full App
+## API reference
 
-1. Start the backend in `backend/`:
-
-```bash
-npm run dev
 ```
+POST   /api/auth/register        Register (ADMIN / TEACHER / STUDENT)
+POST   /api/auth/login           Login → sets httpOnly JWT cookie
+POST   /api/auth/logout          Clears cookie
+GET    /api/auth/me              Current user profile
 
-2. Start the frontend in `frontend/`:
+GET    /api/students             List students (ADMIN)
+GET    /api/students/:id         Student detail (ADMIN or own)
+PATCH  /api/students/:id         Update student (ADMIN)
+DELETE /api/students/:id         Delete student (ADMIN)
 
-```bash
-npm run dev
+GET    /api/teachers             List teachers (ADMIN)
+GET    /api/courses              Scoped course list (role-aware)
+POST   /api/courses              Create course (ADMIN)
+PATCH  /api/courses/:id          Update / assign teacher (ADMIN)
+
+POST   /api/enrollments          Enroll student in course (ADMIN)
+GET    /api/enrollments/student/:id    Student's enrollments
+GET    /api/enrollments/course/:id     Course roster (TEACHER / ADMIN)
+
+POST   /api/attendance           Mark attendance (TEACHER — own courses only)
+GET    /api/attendance/enrollment/:id  Attendance records
+
+POST   /api/grades               Enter grade (TEACHER — own courses only)
+GET    /api/grades/enrollment/:id      Grade records
+
+POST   /api/fees                 Create fee record (ADMIN)
+GET    /api/fees/overdue         Overdue fees list (ADMIN)
+GET    /api/fees/all             All fees (ADMIN)
+PATCH  /api/fees/:id/pay         Mark fee paid (ADMIN)
+GET    /api/fees/student/:id     Student's fees (ADMIN or own)
+
+POST   /api/chatbot              AI assistant — role-scoped tool execution
 ```
-
-3. Open the app in the browser:
-
-```text
-http://localhost:5173
-```
-
-The frontend will call backend APIs under `/api`, so both servers should be running together.
 
 ---
 
-## Deployment
+## Deployment notes
 
-The application is deployed as two services:
-
-- **Frontend:** Vercel (React + Vite)
-- **Backend:** Render Web Service (Express + Prisma)
-- **Database:** PostgreSQL / Neon
-
-### Backend service
-
-1. Create a new Web Service on Render.
-2. Set the root directory to `backend`.
-3. Choose `Node` and set the build command to:
-
-```bash
-npm ci && npx prisma generate && npx prisma migrate deploy
-```
-
-4. Set the start command to:
-
-```bash
-npm start
-```
-
-5. Add these environment variables in Render:
-
-- `DATABASE_URL`
-- `NODE_ENV=production`
-- `JWT_SECRET`
-- `JWT_EXPIRES_IN=7d`
-- `CLIENT_URL=https://<your-frontend-url>`
-- `GROQ_API_KEY`
-
-Render will automatically provide `PORT`.
-
-### Frontend service
-
-1. Import the repository into Vercel.
-2. Set the root directory to `frontend`.
-3. Vercel will detect Vite. Use the build command:
-
-```bash
-npm run build
-```
-
-4. Set the output directory to:
-
-```text
-dist
-```
-
-5. Add this environment variable:
-
-- `VITE_API_URL=https://<your-backend-url>/api`
-
-### Notes
-
-- `VITE_API_URL` is embedded during the Vercel build, so redeploy the frontend after changing it.
-- Set `CLIENT_URL` in Render to the exact Vercel production URL, including `https://` and without a trailing slash.
-- The app uses secure HTTP-only cookies. When the frontend and backend use different site domains, users must allow third-party cookies. A custom domain or a Vercel API rewrite can avoid this browser restriction.
-
----
-
-## API Overview
-
-The backend exposes the following main API groups:
-
-- `POST /api/auth/register` - register a new user
-- `POST /api/auth/login` - login and receive auth cookie
-- `POST /api/auth/logout` - clear auth cookie
-- `GET /api/auth/me` - get current user profile
-- `GET /api/students` - student data routes
-- `GET /api/teachers` - teacher data routes
-- `GET /api/courses` - course data routes
-- `GET /api/enrollments` - enrollment routes
-- `GET /api/attendance` - attendance routes
-- `GET /api/grades` - grade routes
-- `GET /api/fees` - fee routes
-- `POST /api/chatbot` - chatbot endpoint using GROQ / OpenAI-style tool calls
-
-Protected routes require a valid JWT cookie.
-
----
-
-## Chatbot Integration
-
-This project includes a role-aware GROQ chatbot endpoint in `backend/src/controllers/chatbot.controller.js` and `backend/src/routes/chatbot.routes.js`.
-
-- Uses `https://api.groq.com/openai/v1/chat/completions`
-- Sends a system prompt customized by role (`STUDENT`, `TEACHER`, or `ADMIN`)
-- Defines tools for each role to fetch real data from Prisma instead of hallucinating
-- Supports student queries for enrollments, attendance, grades, and fees
-- Supports teacher queries for courses, enrollments, attendance, and grades
-- Supports admin queries for students, teachers, courses, overdue fees, and student summaries
-
-The chatbot flow is:
-1. User sends a message to `/api/chatbot`
-2. Backend builds messages and calls GROQ with tools
-3. If the model requests a tool, the backend executes it against Prisma
-4. Backend returns the final assistant reply
-
----
-
-## Database Schema
-
-The Prisma schema defines the following models:
-
-- `User` with roles: `ADMIN`, `TEACHER`, `STUDENT`
-- `Student`, `Teacher`, `Course`, `Enrollment`, `Attendance`, `Grade`, `Fee`
-- Role-based relations between users, students, teachers, courses, and enrollments
-- Enums for `AttendanceStatus`, `ExamType`, and `FeeStatus`
-
----
-
-## Notes
-
-- The frontend already includes a separate `frontend/README.md` generated by the Vite template.
-- If you add seed data, use Prisma seed commands or create a `prisma/seed.js` file.
-- For production deployment, set `NODE_ENV=production`, use HTTPS, and ensure `CLIENT_URL` and CORS settings are configured correctly.
+- Frontend on Vercel, backend on Render, database on Neon
+- Set `CLIENT_URL` on Render to your exact Vercel URL (`https://yourapp.vercel.app`)
+- The app uses cross-origin cookies (`sameSite: none`, `secure: true`) — users may need to allow third-party cookies in their browser for the deployed version
+- Render build command: `npm ci && npx prisma generate && npx prisma migrate deploy`
+- Render start command: `npm start`
 
 ---
 
 ## License
 
-This project is licensed under the MIT License. See `LICENSE` for details.
+MIT
