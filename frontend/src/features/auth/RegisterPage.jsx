@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { register, clearError } from './authSlice';
 import { GraduationCap } from 'lucide-react';
+import CookieNotice from '../../components/CookieNotice';
 
 const initialForm = {
   name: '',
@@ -65,6 +66,7 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <CookieNotice />
           {error && (
             <div className="mb-4 rounded-lg border-l-4 border-danger bg-red-50 px-3 py-2 text-sm text-danger">
               {error}
